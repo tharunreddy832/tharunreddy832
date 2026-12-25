@@ -1,4 +1,7 @@
-<div align="center"><p><sub>WOW PROFILE · THARUNREDDY832 · LIVE</sub></p><img src="./profile-header.svg" width="100%" alt="Kotla Tharun Reddy animated square pixel portrait" />
+<div align="center"><p><sub>WOW PROFILE · THARUNREDDY832 · LIVE</sub></p><a href="https://www.gitskins.com/github-profile-readme-generator?utm_source=github_readme&amp;utm_medium=readme&amp;utm_campaign=header_image&amp;utm_content=tharunreddy832"><picture>
+<source media="(prefers-color-scheme: light)" srcset="./profile-hero-final-light.svg" />
+<img src="./profile-hero-final-dark.svg" width="100%" alt="Kotla Tharun Reddy animated Living Identity portrait and ASCII name" />
+</picture></a>
 <p><strong>AI &amp; ML undergraduate</strong> · Hyderabad</p>
 <p>Building practical AI applications with Python, machine learning and full-stack development.</p>
 <p><a href="https://www.linkedin.com/in/kotlatharun/">LinkedIn</a> · <a href="https://github.com/tharunreddy832">GitHub</a></p>
