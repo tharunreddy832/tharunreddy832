@@ -1,0 +1,110 @@
+name: Refresh profile header stats
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 2 * * *'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/update-profile.yml'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: refresh-profile-header
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out profile repository
+        uses: actions/checkout@v4
+
+      - name: Refresh the four numbers in both SVGs
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          from urllib.request import Request, urlopen
+          from urllib.parse import urlencode
+          import re
+          import time
+          import xml.etree.ElementTree as ET
+
+          # Read the same public live stats as the purchased GitSkins template.
+          # A failed request or unexpected response leaves the current SVGs unchanged.
+          params = {
+              "username": "tharunreddy832",
+              "theme": "aurora",
+              "avatar": "https://avatars.githubusercontent.com/u/179114510?s=512&v=4",
+              "variant": "living-identity",
+              "label": "Kotla Tharun Reddy",
+              "v": "wow-living-identity-1",
+              "mode": "dark",
+              "refresh": str(int(time.time())),
+          }
+          url = "https://www.gitskins.com/api/section/hero?" + urlencode(params)
+          labels = ("REPOSITORIES", "STARS", "CONTRIBUTIONS", "FOLLOWERS")
+          request = Request(url, headers={"User-Agent": "GitHub-profile-header-refresh/1.0"})
+          for attempt in range(3):
+              try:
+                  with urlopen(request, timeout=25) as response:
+                      root = ET.fromstring(response.read(2_000_000))
+                  desc = root.find("{http://www.w3.org/2000/svg}desc")
+                  if desc is None:
+                      raise ValueError("GitSkins returned no stats description")
+                  stats = {}
+                  for label in labels:
+                      match = re.search(r"\b" + label + r":\s*([\d,]+)", desc.text or "")
+                      if not match:
+                          raise ValueError("Missing metric: " + label)
+                      stats[label] = str(int(match.group(1).replace(",", "")))
+                  break
+              except Exception:
+                  if attempt == 2:
+                      raise
+                  time.sleep(5 * (attempt + 1))
+
+          # Replace only each displayed number and its accessible description.
+          # No SVG layout, color, font, portrait, or animation changes.
+          paths = [
+              Path("profile-hero-final-dark.svg"),
+              Path("profile-hero-final-light.svg"),
+          ]
+          updates = {}
+          for path in paths:
+              svg = path.read_text(encoding="utf-8")
+              for label, number in stats.items():
+                  pattern = r"(>" + label + r"</text><text\b[^>]*>)[\d,]+(</text>)"
+                  svg, count = re.subn(pattern, lambda m: m[1] + number + m[2], svg)
+                  if count != 1:
+                      raise ValueError(f"{path}: expected exactly one {label} value, got {count}")
+                  desc_pattern = r"(" + label + r":\s*)[\d,]+"
+                  svg, count = re.subn(desc_pattern, lambda m: m[1] + number, svg, count=1)
+                  if count != 1:
+                      raise ValueError(f"{path}: no accessible description for {label}")
+              ET.fromstring(svg)
+              updates[path] = svg
+          # Validate both files before saving either.
+          for path, svg in updates.items():
+              if path.read_text(encoding="utf-8") != svg:
+                  path.write_text(svg, encoding="utf-8")
+          print("Current stats:", stats)
+          PY
+
+      - name: Commit only changed header files
+        shell: bash
+        run: |
+          if git diff --quiet -- profile-hero-final-dark.svg profile-hero-final-light.svg; then
+            echo "Stats are already current."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- profile-hero-final-dark.svg profile-hero-final-light.svg
+          git commit -m "Refresh profile header stats"
+          git push
